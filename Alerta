@@ -1,0 +1,46 @@
+name: Alerta Diaria Licitaciones Grupo Intelsis
+
+on:
+  schedule:
+    # 11:30 UTC equivale a 08:30 AM en Chile (UTC-3). Se ejecuta de lunes a viernes.
+    - cron: '30 11 * * 1-5'
+  workflow_dispatch: # Permite ejecutarlo manualmente desde GitHub para hacer pruebas
+
+permissions:
+  contents: write # Necesario para guardar la actualización de licitaciones_intelsis.db
+
+jobs:
+  ejecutar-agente:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests openai
+
+      - name: Ejecutar agente de licitaciones
+        env:
+          MERCADO_PUBLICO_TICKET: ${{ secrets.MERCADO_PUBLICO_TICKET }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SMTP_SERVER: ${{ secrets.SMTP_SERVER }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          EMAIL_DESTINO: ${{ secrets.EMAIL_DESTINO }}
+        run: python agente_intelsis_mail.py
+
+      - name: Guardar historial de licitaciones procesadas
+        run: |
+          git config --local user.email "bot@intelsis.cl"
+          git config --local user.name "Agente Licitaciones Intelsis"
+          git add licitaciones_intelsis.db
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Actualiza historial de licitaciones" && git push)
